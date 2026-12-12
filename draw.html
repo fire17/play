@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0f1117">
+<title>✏️ עוברים על הקו</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0f1117;--panel:#1a1d27;--line:#2c3142;--ink:#eef1ff;--soft:#b9c0dd;--gold:#ffd23f;--blue:#4fc3ff;--green:#4ade80}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;background:var(--bg);color:var(--ink);font-family:Rubik,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+  body{display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom))}
+  header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  h1{font-size:clamp(20px,5vw,28px);font-weight:900;flex:1;min-width:0}
+  h1 small{font-size:11px;font-weight:500;color:var(--soft);margin-inline-start:6px}
+  .btn{font-family:inherit;font-size:18px;font-weight:700;border:0;border-radius:14px;padding:8px 12px;background:var(--panel);color:var(--ink);border:2px solid var(--line);cursor:pointer;min-width:44px;min-height:44px}
+  .btn:active{transform:scale(.95)}
+  .bar{display:flex;align-items:center;gap:10px;margin:8px 0}
+  .prog{flex:1;height:14px;background:var(--panel);border:2px solid var(--line);border-radius:10px;overflow:hidden}
+  .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--green));transition:width .15s}
+  .stars{font-size:16px;font-weight:700;color:var(--gold);white-space:nowrap}
+  .stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+  svg{width:100%;height:100%;max-width:min(100%,640px);touch-action:none;user-select:none;-webkit-user-select:none;background:#f7f4ec;border-radius:22px;box-shadow:0 10px 30px #0008}
+  .hint{text-align:center;font-size:16px;font-weight:700;color:var(--soft);margin:0 0 8px}
+  .msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#0f1117cc;border-radius:22px}
+  .msg.show{display:flex}
+  .msg h2{font-size:clamp(30px,8vw,46px);font-weight:900;color:var(--gold);text-shadow:0 4px 14px #000a}
+  .msg p{font-size:18px;color:var(--ink)}
+  .big{font-family:inherit;font-size:22px;font-weight:900;border:0;border-radius:18px;padding:14px 26px;background:var(--gold);color:#1b1b1b;cursor:pointer;box-shadow:0 6px 0 #b8961f}
+  .big:active{transform:translateY(3px);box-shadow:0 3px 0 #b8961f}
+  .fill{transition:fill-opacity 1.2s ease}
+</style>
+</head>
+<body>
+<header>
+  <a class="btn" href="./index.html" aria-label="חזרה למשחקים">🏠</a>
+  <h1>✏️ עוברים על הקו<small>גרסה 0.1</small></h1>
+  <button class="btn" id="bSound" aria-label="צלילים">🔊</button>
+  <button class="btn" id="bNext" aria-label="ציור הבא">⏭️</button>
+</header>
+<div class="bar">
+  <div class="prog" aria-hidden="true"><i id="prog"></i></div>
+  <div class="stars" id="stars">⭐ 0</div>
+</div>
+<div class="hint" id="hint">👆 עוברים עם האצבע על הקו המקווקו</div>
+<div class="stage">
+  <svg id="svg" viewBox="0 0 100 100" aria-label="לוח ציור">
+    <g id="fills"></g>
+    <g id="guides"></g>
+    <polyline id="trail" fill="none" stroke="#ff4d8d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points=""></polyline>
+  </svg>
+  <div class="msg" id="msg">
+    <h2 id="mTitle">🎉 כל הכבוד!</h2>
+    <p id="mText"></p>
+    <button class="big" id="bAgain">✨ ציור הבא</button>
+  </div>
+</div>
+<script>
+// Pictures: simple shapes in a 100x100 box. Each part has a path and a fill colour.
+const PICS = [
+  {name:"שמש", emoji:"☀️", parts:[
+    {d:"M50 30 A20 20 0 1 1 49.9 30 Z", fill:"#ffd23f"},
+    {d:"M50 6 L50 20 M50 80 L50 94 M6 50 L20 50 M80 50 L94 50 M19 19 L28 28 M72 72 L81 81 M81 19 L72 28 M28 72 L19 81", fill:"none"}]},
+  {name:"בית", emoji:"🏠", parts:[
+    {d:"M20 50 L50 22 L80 50 Z", fill:"#e2533c"},
+    {d:"M26 50 L74 50 L74 86 L26 86 Z", fill:"#f2c26b"},
+    {d:"M44 86 L44 66 L56 66 L56 86", fill:"#7a4b2a"}]},
+  {name:"רכב", emoji:"🚙", parts:[
+    {d:"M12 62 L12 48 L30 48 L38 34 L66 34 L76 48 L88 48 L88 62 Z", fill:"#4fc3ff"},
+    {d:"M30 70 A8 8 0 1 1 29.9 70 Z", fill:"#2d2f3a"},
+    {d:"M70 70 A8 8 0 1 1 69.9 70 Z", fill:"#2d2f3a"}]},
+  {name:"חללית", emoji:"🚀", parts:[
+    {d:"M50 10 C64 24 66 46 62 70 L38 70 C34 46 36 24 50 10 Z", fill:"#eef1ff"},
+    {d:"M38 58 L26 76 L38 72 Z", fill:"#e2533c"},
+    {d:"M62 58 L74 76 L62 72 Z", fill:"#e2533c"},
+    {d:"M50 34 A6 6 0 1 1 49.9 34 Z", fill:"#4fc3ff"}]},
+  {name:"דג", emoji:"🐟", parts:[
+    {d:"M18 50 C30 30 62 30 74 50 C62 70 30 70 18 50 Z", fill:"#ff9f43"},
+    {d:"M74 50 L90 36 L90 64 Z", fill:"#ff6b6b"},
+    {d:"M32 46 A3 3 0 1 1 31.9 46 Z", fill:"#2d2f3a"}]},
+  {name:"כוכב", emoji:"⭐", parts:[
+    {d:"M50 10 L61 38 L91 39 L67 57 L76 86 L50 69 L24 86 L33 57 L9 39 L39 38 Z", fill:"#ffd23f"}]},
+  {name:"פרח", emoji:"🌸", parts:[
+    {d:"M50 30 A10 10 0 1 1 49.9 30 Z", fill:"#ffd23f"},
+    {d:"M50 22 C40 8 60 8 50 22 Z M66 40 C80 30 80 50 66 40 Z M34 40 C20 30 20 50 34 40 Z M44 54 C34 68 54 68 44 54 Z", fill:"#ff6bb5"},
+    {d:"M50 50 L50 92", fill:"none"}]}
+];
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("svg"), gFill = document.getElementById("fills"), gGuide = document.getElementById("guides"), trail = document.getElementById("trail");
+const $ = id => document.getElementById(id);
+const RADIUS = 5.5;        // how close the finger must pass (in picture units, out of 100)
+const DONE_AT = 0.85;      // share of the line to trace before the picture colours in
+let S = {sound:true, stars:0, idx:0};
+try { const v = JSON.parse(localStorage.getItem("drawSettings") || "null"); if (v && typeof v === "object") { if (typeof v.sound === "boolean") S.sound = v.sound; if (Number.isFinite(v.stars)) S.stars = Math.max(0, v.stars|0); if (Number.isFinite(v.idx)) S.idx = Math.abs(v.idx|0) % PICS.length; } } catch (e) {}
+const save = () => { try { localStorage.setItem("drawSettings", JSON.stringify(S)); } catch (e) {} };
+
+// gentle sounds, low volume
+let AC = null;
+function ac() { try { if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (C) AC = new C(); } if (AC && AC.state === "suspended") AC.resume(); } catch (e) { AC = null; } return AC; }
+function tone(f, t0, dur, vol) { const a = ac(); if (!a || !S.sound) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0; o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + .05); }
+const tick = () => tone(880, 0, .06, .03);
+const chime = () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .12, .35, .08)); };
+
+let pts = [], covered = [], drawing = false, done = false, lastTick = 0;
+function load(i) {
+  S.idx = i % PICS.length; save();
+  const p = PICS[S.idx];
+  gFill.innerHTML = ""; gGuide.innerHTML = ""; trail.setAttribute("points", ""); pts = []; covered = []; done = false;
+  $("msg").classList.remove("show"); $("hint").textContent = "👆 עוברים עם האצבע על הקו המקווקו · " + p.emoji + " " + p.name;
+  p.parts.forEach(part => {
+    const f = document.createElementNS(NS, "path");
+    f.setAttribute("d", part.d); f.setAttribute("class", "fill");
+    f.setAttribute("fill", part.fill === "none" ? "none" : part.fill); f.setAttribute("fill-opacity", "0");
+    f.setAttribute("stroke", "#3a3f55"); f.setAttribute("stroke-width", "0"); gFill.appendChild(f);
+    const g = document.createElementNS(NS, "path");
+    g.setAttribute("d", part.d); g.setAttribute("fill", "none"); g.setAttribute("stroke", "#8a90a8");
+    g.setAttribute("stroke-width", "1.6"); g.setAttribute("stroke-dasharray", "3 3"); g.setAttribute("stroke-linecap", "round");
+    gGuide.appendChild(g);
+    // sample points along this part, about one every 1.5 units
+    const L = g.getTotalLength(), n = Math.max(8, Math.round(L / 1.5));
+    for (let k = 0; k <= n; k++) { const q = g.getPointAtLength(L * k / n); pts.push([q.x, q.y]); covered.push(false); }
+  });
+  update();
+}
+function update() {
+  const c = covered.filter(Boolean).length, share = covered.length ? c / covered.length : 0;
+  $("prog").style.width = Math.round(Math.min(1, share / DONE_AT) * 100) + "%";
+  $("stars").textContent = "⭐ " + S.stars;
+  return share;
+}
+function toSvg(e) { const m = svg.getScreenCTM(); if (!m) return null; const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(m.inverse()); }
+function mark(p) {
+  let hit = false;
+  for (let i = 0; i < pts.length; i++) { if (covered[i]) continue; const dx = pts[i][0] - p.x, dy = pts[i][1] - p.y; if (dx * dx + dy * dy <= RADIUS * RADIUS) { covered[i] = true; hit = true; } }
+  if (hit) { const now = performance.now(); if (now - lastTick > 90) { tick(); lastTick = now; } }
+  const share = update();
+  if (!done && share >= DONE_AT) finish();
+}
+function finish() {
+  done = true; drawing = false;
+  gFill.querySelectorAll("path").forEach(f => { f.setAttribute("fill-opacity", "1"); f.setAttribute("stroke-width", "1.2"); });
+  gGuide.querySelectorAll("path").forEach(g => g.setAttribute("stroke-opacity", "0"));
+  trail.setAttribute("stroke-opacity", "0.25");
+  S.stars++; save(); update(); chime();
+  const p = PICS[S.idx];
+  setTimeout(() => { $("mTitle").textContent = "🎉 כל הכבוד!"; $("mText").textContent = "ציירת " + p.name + " " + p.emoji; $("msg").classList.add("show"); }, 1100);
+}
+svg.addEventListener("pointerdown", e => { if (done) return; e.preventDefault(); ac(); drawing = true; try { svg.setPointerCapture(e.pointerId); } catch (er) {} const p = toSvg(e); if (!p) return; trail.setAttribute("points", (trail.getAttribute("points") + " " + p.x.toFixed(1) + "," + p.y.toFixed(1)).trim()); mark(p); });
+svg.addEventListener("pointermove", e => { if (!drawing || done) return; const p = toSvg(e); if (!p) return; trail.setAttribute("points", trail.getAttribute("points") + " " + p.x.toFixed(1) + "," + p.y.toFixed(1)); mark(p); });
+const stop = () => { drawing = false; };
+svg.addEventListener("pointerup", stop); svg.addEventListener("pointercancel", stop);
+svg.addEventListener("touchmove", e => e.preventDefault(), {passive:false});
+$("bNext").onclick = () => { ac(); load(S.idx + 1); };
+$("bAgain").onclick = () => { ac(); load(S.idx + 1); };
+const syncSound = () => { $("bSound").textContent = S.sound ? "🔊" : "🔇"; };
+$("bSound").onclick = () => { S.sound = !S.sound; save(); syncSound(); };
+syncSound(); load(S.idx);
+</script>
+</body>
+</html>
